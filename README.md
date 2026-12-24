@@ -130,6 +130,8 @@ Configuration is handled by [viper](https://github.com/spf13/viper), any config 
 | ---------- | --------- | -------------------- | ----------- |
 | bird_socket | --bird | BIRD_SOCKET | socket file for bird (default "/var/run/bird/bird.ctl") |
 | bird_restrict_cmds | --bird-restrict-cmds | BIRDLG_BIRD_RESTRICT_CMDS | restrict bird commands to `show protocols` and `show route` only (default true) |
+| bird_limit_filters | --bird-limit-filters | BIRDLG_BIRD_LIMIT_FILTERS | `show route` filter/where policy (applies when `bird_restrict_cmds` is true): `disabled`/`off`/`false`/`0` rejects filter/where, `limited` allows named filters and where but rejects inline filters, `enabled`/`on`/`true`/`1` allows all (default `limited`) |
+| bird_limit_patterns | --bird-limit-patterns | BIRDLG_BIRD_LIMIT_PATTERNS | reject quoted wildcard patterns in `show protocols` when `bird_restrict_cmds` is true; quoted plain names without `*`, `?`, or `\` are always allowed (default true) |
 | listen | --listen | BIRDLG_LISTEN / BIRDLG_PROXY_PORT | listen address (default "8000") |
 | allowed_ips | --allowed | ALLOWED_IPS | IPs or networks allowed to access this proxy, separated by commas; allow all if not set |
 | traceroute_bin | --traceroute-bin | BIRDLG_TRACEROUTE_BIN | traceroute binary file |

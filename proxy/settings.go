@@ -13,6 +13,8 @@ import (
 type viperSettingType struct {
 	BirdSocket              string   `mapstructure:"bird_socket"`
 	BirdRestrictCmds        bool     `mapstructure:"bird_restrict_cmds"`
+	BirdLimitFilters        string   `mapstructure:"bird_limit_filters"`
+	BirdLimitPatterns       bool     `mapstructure:"bird_limit_patterns"`
 	Listen                  []string `mapstructure:"listen"`
 	AllowedNets             string   `mapstructure:"allowed_ips"`
 	TracerouteBin           string   `mapstructure:"traceroute_bin"`
@@ -67,6 +69,12 @@ func parseSettings() {
 	pflag.Bool("bird-restrict-cmds", true, "restrict bird commands to 'show protocols' and 'show route' only")
 	viper.BindPFlag("bird_restrict_cmds", pflag.Lookup("bird-restrict-cmds"))
 
+	pflag.String("bird-limit-filters", "limited", "filter/where policy for show route: disabled, limited, or enabled")
+	viper.BindPFlag("bird_limit_filters", pflag.Lookup("bird-limit-filters"))
+
+	pflag.Bool("bird-limit-patterns", true, "reject quoted wildcard patterns in 'show protocols' (patmatch)")
+	viper.BindPFlag("bird_limit_patterns", pflag.Lookup("bird-limit-patterns"))
+
 	pflag.String("vrf", "", "VRF device to bind TCP sockets to (Linux only)")
 	viper.BindPFlag("vrf", pflag.Lookup("vrf"))
 
@@ -83,6 +91,8 @@ func parseSettings() {
 
 	setting.birdSocket = viperSettings.BirdSocket
 	setting.birdRestrictCmds = viperSettings.BirdRestrictCmds
+	setting.birdLimitFilters = mustParseBirdFilterMode(viperSettings.BirdLimitFilters)
+	setting.birdLimitPatterns = viperSettings.BirdLimitPatterns
 	setting.listen = viperSettings.Listen
 
 	if viperSettings.AllowedNets != "" {

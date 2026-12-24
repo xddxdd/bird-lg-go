@@ -212,36 +212,6 @@ func TestBirdHandlerEOF(t *testing.T) {
 	assert.Equal(t, w.Body.String(), "Mock Response\nEOF")
 }
 
-func TestIsBirdCommandAllowed(t *testing.T) {
-	tests := []struct {
-		name     string
-		query    string
-		expected bool
-	}{
-		{"show protocols with params", "show protocols all", true},
-		{"show protocols exact match", "show protocols", true},
-		{"show protocols with single space", "show protocols ", true},
-		{"show route with params", "show route for 1.2.3.4", true},
-		{"show route exact match", "show route", true},
-		{"show route with single space", "show route ", true},
-		{"show status - forbidden", "show status", false},
-		{"configure - forbidden", "configure", false},
-		{"reload - forbidden", "reload", false},
-		{"empty string", "", false},
-		{"just show", "show", false},
-		{"show protocol - missing s", "show protocol all", false},
-		{"show protocolsaaa - no space", "show protocolsaaa", false},
-		{"case sensitive", "Show Protocols all", false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := isBirdCommandAllowed(tt.query)
-			assert.Equal(t, result, tt.expected)
-		})
-	}
-}
-
 func TestBirdHandlerWithRestrictedCommandAllowed(t *testing.T) {
 	server := BirdServer{
 		t:             t,
@@ -430,4 +400,66 @@ func TestBirdHandlerWithRestrictionDisabledEdgeCase(t *testing.T) {
 
 	assert.Equal(t, w.Code, http.StatusOK)
 	assert.Equal(t, w.Body.String(), "Mock Response\n")
+}
+
+func TestBirdHandlerFilterModes(t *testing.T) {
+	oldRestrict := setting.birdRestrictCmds
+	oldMode := setting.birdLimitFilters
+	defer func() {
+		setting.birdRestrictCmds = oldRestrict
+		setting.birdLimitFilters = oldMode
+	}()
+	setting.birdRestrictCmds = true
+	setting.birdSocket = "/nonexistent.sock"
+
+	for _, tc := range []struct {
+		mode  birdFilterMode
+		query string
+		code  int
+	}{
+		{birdFilterDisabled, "show route filter myfilter", http.StatusForbidden},
+		{birdFilterDisabled, "show route where net ~ [ 10.0.0.0/8 ]", http.StatusForbidden},
+		{birdFilterLimited, "show route filter { accept; }", http.StatusForbidden},
+		{birdFilterLimited, "show route filter myfilter", http.StatusInternalServerError},
+		{birdFilterLimited, "show route where net ~ [ 10.0.0.0/8 ]", http.StatusInternalServerError},
+		{birdFilterEnabled, "show route filter { accept; }", http.StatusInternalServerError},
+	} {
+		setting.birdLimitFilters = tc.mode
+		r := httptest.NewRequest(http.MethodGet, "/bird?q="+url.QueryEscape(tc.query), nil)
+		w := httptest.NewRecorder()
+		birdHandler(w, r)
+		if w.Code != tc.code {
+			t.Errorf("mode=%v query=%q: code=%d want %d body=%q", tc.mode, tc.query, w.Code, tc.code, w.Body.String())
+		}
+	}
+}
+
+func TestBirdHandlerPatternSwitch(t *testing.T) {
+	oldRestrict := setting.birdRestrictCmds
+	oldPattern := setting.birdLimitPatterns
+	defer func() {
+		setting.birdRestrictCmds = oldRestrict
+		setting.birdLimitPatterns = oldPattern
+	}()
+	setting.birdRestrictCmds = true
+	setting.birdSocket = "/nonexistent.sock"
+
+	for _, tc := range []struct {
+		pattern bool
+		query   string
+		code    int
+	}{
+		{true, `show protocols "bgp"`, http.StatusInternalServerError},
+		{true, `show protocols "bgp*"`, http.StatusForbidden},
+		{true, `show protocols all "bgp?"`, http.StatusForbidden},
+		{false, `show protocols "bgp*"`, http.StatusInternalServerError},
+	} {
+		setting.birdLimitPatterns = tc.pattern
+		r := httptest.NewRequest(http.MethodGet, "/bird?q="+url.QueryEscape(tc.query), nil)
+		w := httptest.NewRecorder()
+		birdHandler(w, r)
+		if w.Code != tc.code {
+			t.Errorf("limitPatterns=%v query=%q: code=%d want %d", tc.pattern, tc.query, w.Code, tc.code)
+		}
+	}
 }

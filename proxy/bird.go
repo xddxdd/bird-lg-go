@@ -58,23 +58,6 @@ func birdWriteln(bird io.Writer, s string) {
 	bird.Write([]byte(s + "\n"))
 }
 
-// List of allowed bird commands when restriction is enabled
-var allowedBirdCommands = []string{
-	"show protocols",
-	"show route",
-}
-
-// Check if a bird command is allowed based on the allowed commands list
-// Accepts exact match or command followed by space and parameters
-func isBirdCommandAllowed(query string) bool {
-	for _, cmd := range allowedBirdCommands {
-		if query == cmd || strings.HasPrefix(query, cmd+" ") {
-			return true
-		}
-	}
-	return false
-}
-
 func stripControlChars(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
@@ -95,9 +78,9 @@ func birdHandler(httpW http.ResponseWriter, httpR *http.Request) {
 
 		// Check if command restriction is enabled
 		if setting.birdRestrictCmds {
-			if !isBirdCommandAllowed(query) {
+			if err := checkBirdQueryAllowed(query); err != nil {
 				httpW.WriteHeader(http.StatusForbidden)
-				httpW.Write([]byte("Forbidden: only 'show protocols' and 'show route' commands are allowed\n"))
+				httpW.Write([]byte("Forbidden: " + err.Error() + "\n"))
 				return
 			}
 		}
