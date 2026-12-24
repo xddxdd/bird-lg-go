@@ -124,6 +124,18 @@ func TestCheckBirdQueryFilterPolicy(t *testing.T) {
 		{"BYTETEXT hex colon where rejected disabled", `show route evpn ead 1:2 3 hex:01:02:03:04:05:06:07:08:09:0awhere 1 = 1`, false, true},
 		{"BYTETEXT colonless where rejected disabled", `show route 00112233445566778899aabbccddeeffwhere 1 = 1`, false, true},
 		{"BYTETEXT colonless inline filter rejected limited", `show route 00112233445566778899aabbccddeefffilter{accept;}`, false, false},
+		{"where string pattern rejected limited", `show route where "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" ~ "*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"`, false, false},
+		{"where format pattern rejected limited", `show route where format([= * * =]) ~ "*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b"`, false, false},
+		{"where string attribute pattern rejected limited", `show route where ifname ~ "eth*"`, false, false},
+		{"where string symbol pattern rejected limited", `show route where ifname ~ some_string_constant`, false, false},
+		{"where function pattern rejected limited", `show route where myfunc() ~ "pattern"`, false, false},
+		{"where mixed pattern rejected limited", `show route where net ~ [ 10.0.0.0/8 ] and ifname ~ "eth*"`, false, false},
+		{"where path mask allowed limited", `show route where bgp_path ~ [= * 64512 * =]`, false, true},
+		{"where community set allowed limited", `show route where bgp_community ~ [(64512,100)]`, false, true},
+		{"where plain comparison allowed limited", `show route where bgp_path.len > 3`, false, true},
+		{"where string equality allowed limited", `show route where ifname = "eth0"`, false, true},
+		{"where arithmetic comparison allowed limited", `show route where 1 < 2`, false, true},
+		{"where prefix set plus comparison allowed limited", `show route where net ~ [ 10.0.0.0/8 ] and 1 < 2`, false, true},
 	}
 
 	for _, tt := range tests {

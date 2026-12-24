@@ -47,6 +47,11 @@ var (
 	birdQuotedPatternRE = regexp.MustCompile(`"[^"]*[*?\\][^"]*"`)
 	birdInlineFilterRE  = regexp.MustCompile(`(?s)(?:^|[^` + birdWordChars + `])(?:` + birdAddressPrefix + `)?filter\b'?(?:\s|/\*.*?\*/)*(?:\{|'(?:` + birdTypeKeywords + `)'|(?:` + birdTypeKeywords + `)(?:[^` + birdWordChars + `]|$))`)
 	birdQuotedSymbolRE  = regexp.MustCompile(`'[A-Za-z0-9_.:-]+'`)
+	// Strip double-quoted text and comments before checking ~. BIRD invokes
+	// patmatch only for string ~ string; requiring a bracket literal on the
+	// right-hand side avoids that path while keeping general where expressions.
+	birdSkipTextOrCommentRE = regexp.MustCompile(`(?s)"[^"]*"|#[^\n]*|/\*.*?\*/`)
+	birdLimitedTildeRE      = regexp.MustCompile(`~[ \t]*(?:$|[^[ \t])`)
 )
 
 func maskBirdQuotedSymbols(query string) string {
@@ -90,8 +95,14 @@ func checkBirdQuery(query string, filterMode birdFilterMode, limitPatterns bool)
 		if filterMode == birdFilterDisabled && birdFilterOrWhereRE.MatchString(masked) {
 			return fmt.Errorf("filter/where is not allowed by bird_limit_filters")
 		}
-		if filterMode == birdFilterLimited && birdInlineFilterRE.MatchString(masked) {
-			return fmt.Errorf("inline filter is not allowed by bird_limit_filters")
+		if filterMode == birdFilterLimited {
+			if birdInlineFilterRE.MatchString(masked) {
+				return fmt.Errorf("inline filter is not allowed by bird_limit_filters")
+			}
+			withoutText := birdSkipTextOrCommentRE.ReplaceAllString(query, " ")
+			if birdLimitedTildeRE.MatchString(withoutText) {
+				return fmt.Errorf("only bracket literals are allowed on the right side of ~ by bird_limit_filters")
+			}
 		}
 	}
 	return nil
