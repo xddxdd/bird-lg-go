@@ -136,6 +136,20 @@ func TestCheckBirdQueryFilterPolicy(t *testing.T) {
 		{"where string equality allowed limited", `show route where ifname = "eth0"`, false, true},
 		{"where arithmetic comparison allowed limited", `show route where 1 < 2`, false, true},
 		{"where prefix set plus comparison allowed limited", `show route where net ~ [ 10.0.0.0/8 ] and 1 < 2`, false, true},
+		{"where function rhs rejected limited", `show route where ifname ~ format(bgp_path)`, false, false},
+		{"where not-match function rhs rejected limited", `show route where ifname !~ format(bgp_path)`, false, false},
+		{"where nested function rhs rejected limited", `show route where ifname ~ myfunc(otherfunc(1,2))`, false, false},
+		{"where function wrapping string pattern rejected limited", `show route where myfunc(ifname ~ "eth*")`, false, false},
+		{"where function wrapping format pattern rejected limited", `show route where myfunc(ifname ~ format(bgp_path))`, false, false},
+		{"where function wrapping bracket match allowed limited", `show route where myfunc(net ~ [10.0.0.0/8])`, false, true},
+		{"where function lhs bracket rhs allowed limited", `show route where myfunc(1,2) ~ [1,2,3]`, false, true},
+		{"where not-match prefix set allowed limited", `show route where net !~ [10.0.0.0/8{16,24}]`, false, true},
+		{"where path mask not-match allowed limited", `show route where bgp_path !~ [= * 64512 * =]`, false, true},
+		{"where parenthesized bracket rhs rejected limited", `show route where net ~ ([10.0.0.0/8])`, false, false},
+		{"where comment before bracket rhs allowed limited", `show route where net ~ /* comment */ [10.0.0.0/8]`, false, true},
+		{"where comment before string rhs rejected limited", `show route where ifname ~ /* comment */ "eth*"`, false, false},
+		{"where format equality allowed limited", `show route where format(bgp_path) = "abc"`, false, true},
+		{"where trailing comment tilde allowed limited", `show route where net ~ [10.0.0.0/8] # ~ myfunc()`, false, true},
 	}
 
 	for _, tt := range tests {

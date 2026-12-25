@@ -425,6 +425,10 @@ func TestBirdHandlerFilterModes(t *testing.T) {
 		{birdFilterLimited, `show route where "aaaaaaaa" ~ "*a*a*a*a*b"`, http.StatusForbidden},
 		{birdFilterLimited, `show route where format([= * * =]) ~ "*a*a*a*a*b"`, http.StatusForbidden},
 		{birdFilterLimited, `show route where bgp_path ~ [= * 64512 * =]`, http.StatusInternalServerError},
+		{birdFilterLimited, `show route where (1,1) ~ [(*,0),(*,1),(*,2),(*,3),(*,4)]`, http.StatusForbidden},
+		{birdFilterLimited, `show route where myfunc(filter(-empty-, [(*,0),(*,1),(*,2),(*,3),(*,4)]))`, http.StatusForbidden},
+		{birdFilterLimited, `show route where ifname ~ format(bgp_path)`, http.StatusForbidden},
+		{birdFilterLimited, `show route where myfunc(net ~ [10.0.0.0/8])`, http.StatusInternalServerError},
 		{birdFilterEnabled, "show route filter { accept; }", http.StatusInternalServerError},
 	} {
 		setting.birdLimitFilters = tc.mode

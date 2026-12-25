@@ -103,6 +103,9 @@ func checkBirdQuery(query string, filterMode birdFilterMode, limitPatterns bool)
 			if birdLimitedTildeRE.MatchString(withoutText) {
 				return fmt.Errorf("only bracket literals are allowed on the right side of ~ by bird_limit_filters")
 			}
+			if err := checkBirdCommunityExpansion(query); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
